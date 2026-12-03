@@ -9,6 +9,7 @@ Official implementation of **SEA-Flow3D: Simplified, Efficient, and Accurate Sce
 
 ## Updates
 
+- **2026-12-03.** New v2.1 checkpoint `seaflow3d_mix_all.pth` (`--model seaflow3d_cd`), trained on a mixed set: FlyingThings3D, Driving, VKITTI2, KITTI and Sintel. See [Pretrained Weights](#pretrained-weights).
 - **2026-11-28, v2.1.**
   - New model option `--model seaflow3d_cd` (`model_home/SEAFlow3D_corrd.py`). It passes the update block the depth-change cue relative to the current estimate.
   - New KITTI weights for it, trained with the KITTI schedule in [Training](#training).
@@ -91,7 +92,7 @@ For KITTI, the stereo disparities fed to the network during training are read fr
 
 ## Training
 
-The v2.1 weights were trained with the two commands below, on 2 GPUs with 3 samples per GPU, in fp32:
+The v2.1 KITTI weights were trained with the two commands below, on 2 GPUs with 3 samples per GPU, in fp32:
 
 ```bash
 # 1) driving stage from scratch: VKITTI2 + the 200 KITTI training pairs x200 + Driving
@@ -120,7 +121,7 @@ CUDA_VISIBLE_DEVICES=0,1 python train_flowp2p.py --name seaflow3d_kitti --stage 
     --num_workers 16 --prefetch_factor 4 --kitti_root datasets/KITTI
 ```
 
-- The update block uses BatchNorm, and under `DataParallel` its statistics are computed on each GPU separately. Keep the number of samples per GPU of the run you reproduce (3 for v2.1, 4 for v2.0).
+- The update block uses BatchNorm, and under `DataParallel` its statistics are computed on each GPU separately. Keep the number of samples per GPU of the run you reproduce (3 for the v2.1 KITTI weights, 4 for the other checkpoints).
 - Train in fp32. Mixed precision overflowed in that BatchNorm in an earlier run.
 - The KITTI validation printed during training uses training pairs that the model is trained on, so it only shows convergence.
 
@@ -219,13 +220,16 @@ The checkpoints are attached to the [v2.1](https://github.com/HanLingsgjk/SEAFLO
 |---|---|---|---|
 | [[v2.1] seaflow3d_driving.pth](https://github.com/HanLingsgjk/SEAFLOW3D/releases/download/v2.1/seaflow3d_driving.pth) | `seaflow3d_cd` | `--stage driving` from scratch, 160k steps | `eb69a922be12b256fdb8d2a700fab785` |
 | [[v2.1] seaflow3d_driving_kitti.pth](https://github.com/HanLingsgjk/SEAFLOW3D/releases/download/v2.1/seaflow3d_driving_kitti.pth) | `seaflow3d_cd` | `--stage kitti` from seaflow3d_driving, 20k steps; used for our KITTI entry | `96ce489436a159b02d7f0552367c4112` |
+| [[v2.1] seaflow3d_mix_all.pth](https://github.com/HanLingsgjk/SEAFLOW3D/releases/download/v2.1/seaflow3d_mix_all.pth) | `seaflow3d_cd` | mixed set from scratch, 300k steps (see below) | `fc34c971fb1dabd5b1c1976743978b70` |
 | [[v2.0] seaflow3d_mixed.pth](https://github.com/HanLingsgjk/SEAFLOW3D/releases/download/v2.0/seaflow3d_mixed.pth) | `seaflow3d` | `--stage pretrain`, 150k steps | `4e5dbbc782aad5a1eea51b8a15271e37` |
 | [[v2.0] seaflow3d_kitti.pth](https://github.com/HanLingsgjk/SEAFLOW3D/releases/download/v2.0/seaflow3d_kitti.pth) | `seaflow3d` | `--stage kitti` from seaflow3d_mixed, 45k steps | `861672b47d23720e03cf3c33fc95bba9` |
 
 - All checkpoints were saved from `nn.DataParallel`, so their keys start with `module.`.
   They load with `strict=True` into `nn.DataParallel(model)`, as in `RFlow3Dtest.py`. `kitti_submission.py` strips the prefix and loads them into the model directly.
 - **Always pass the `--model` listed here** (`--network` in `RFlow3Dtest.py`). The two models have the same layer names, so a checkpoint also loads into the wrong model without any error.
-- There is no v2.1 checkpoint for the mixed pretraining set (FlyingThings3D, Sintel, ...). Use the v2.0 `seaflow3d_mixed.pth` with `--model seaflow3d`.
+- `seaflow3d_mix_all.pth` was trained from scratch on 295,860 pairs: FlyingThings3D clean + final, Driving × 2, VKITTI2 (clone, fog, morning, overcast, rain and sunset), 160 KITTI training pairs × 200 and the Sintel training set, clean + final, × 10 each.
+  Training: 300k steps, batch 8 on 2 GPUs (4 per GPU), 320 × 640, lr 2.5e-4, fp32.
+  The 40 KITTI training pairs 000000, 000005, ..., 000195 were held out, so they can serve for validation. The whole Sintel training set was used for training.
 
 ## Citation
 
